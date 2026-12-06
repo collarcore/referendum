@@ -45,6 +45,10 @@ pip install playwright && python -m playwright install chromium
 python3 scripts/check_layout.py
 ```
 
+## Icon and link preview
+
+`docs/favicon.svg` is the source for the icon. `scripts/make_images.py` renders the PNG icons and `docs/og.png`, the 1200 × 630 image used when the link is shared. The preview image is generic on purpose: Facebook, Slack and others keep it cached for a long time, so it shows no numbers that could go stale. To change the title and description in the preview, edit the `og:` and `twitter:` tags in `docs/index.html`.
+
 ## Setup (once)
 
 1. **Settings → Pages**: Source "Deploy from a branch", branch `main`, folder `/docs`.
