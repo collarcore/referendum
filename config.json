@@ -1,0 +1,22 @@
+{
+  "title": "Referendum o ZIURS",
+  "date": "6. december 2026",
+  "window": {
+    "start": "2026-12-06T07:00",
+    "end": "2026-12-07T12:00"
+  },
+  "refs": [
+    {
+      "slug": "referendum-ziurs",
+      "short": "Interventni zakon (ZIURS)",
+      "full": "Zakonodajni referendum o Zakonu o interventnih ukrepih za razvoj Slovenije (ZIURS)",
+      "kind": "zakonodajni"
+    }
+  ],
+  "compare": {
+    "label": "11. 10. 2026",
+    "t11": 0.1402,
+    "t16": 0.3553,
+    "final": 0.5431
+  }
+}

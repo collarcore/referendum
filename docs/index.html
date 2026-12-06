@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Referendum o ZIURS</title>
+<meta name="description" content="Sprotni začasni izidi referenduma po podatkih Državne volilne komisije, z napovedjo in trendom med štetjem.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+/* Layout: masthead with count status, then a one card per ballot (single column for one referendum); each card opens a per-unit breakdown. */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --fg:#14202a; --muted:#5b6872; --line:#d9e0e5;
+  --za:#1d6f8c; --za-soft:#d5e8ef; --proti:#b4473b; --proti-soft:#f3dcd8;
+  --ok:#2c7a4b; --warn:#a86a12;
+  --f-display:"Archivo",system-ui,sans-serif; --f-body:"Archivo",system-ui,sans-serif; --f-num:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f161b; --surface:#172129; --fg:#e7edf1; --muted:#93a2ad; --line:#2a3842;
+  --za:#5fb1cf; --za-soft:#1b3a47; --proti:#e07a6c; --proti-soft:#45241f; --ok:#6cc08f; --warn:#e0a54a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161b; --surface:#172129; --fg:#e7edf1; --muted:#93a2ad; --line:#2a3842;
+  --za:#5fb1cf; --za-soft:#1b3a47; --proti:#e07a6c; --proti-soft:#45241f; --ok:#6cc08f; --warn:#e0a54a; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:16px;padding-block:28px 48px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:start;justify-content:space-between;border-bottom:2px solid var(--fg);padding-bottom:16px;margin-bottom:24px}
+h1{font-family:var(--f-display);font-weight:800;font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:6px}
+.hd-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.status{display:flex;gap:28px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.status > div{min-width:0}
+.status b{display:block;color:var(--fg);font-size:18px;font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;border:1px solid currentColor}
+.pill.live{color:var(--warn)} .pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.done{color:var(--ok)}
+.live{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 14px 5px 6px}
+.live svg{flex:none;display:block}
+.live .ring-bg{stroke:var(--line)} .live .ring{stroke:var(--za);transition:stroke-dashoffset 1s linear}
+.live .core{fill:var(--warn)}
+.live.loading .ring{transition:none}
+.live.loading svg{animation:spin 1s linear infinite}
+.live.fresh .core{fill:var(--ok)} .live.fresh .ring{stroke:var(--ok)}
+.live.done .core{fill:var(--ok)}
+.live-txt{display:flex;flex-direction:column;line-height:1.2}
+.live-txt small{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.live-txt span{font-size:14px;font-weight:500;color:var(--fg);white-space:nowrap}
+.live-txt .num{font-size:14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.live.loading .core{animation:pulse 1s ease-in-out infinite}
+.card.changed .big,.card.changed .votes{animation:flash 2.4s ease-out 1}
+@keyframes flash{0%{background:var(--za-soft)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.live.loading svg,.live.loading .core,.card.changed .big,.card.changed .votes{animation:none}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:20px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.kind{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+h2{font-family:var(--f-display);font-size:22px;font-weight:800;margin:2px 0 4px;text-wrap:balance}
+.full{font-size:13px;color:var(--muted);margin:0;max-width:60ch}
+.verdict{font-size:12px;font-weight:600;padding:4px 10px;border-radius:4px;white-space:nowrap}
+.verdict.za{background:var(--za-soft);color:var(--za)} .verdict.proti{background:var(--proti-soft);color:var(--proti)}
+.split{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.big{font-family:var(--f-num);font-size:clamp(28px,5vw,40px);font-weight:500;line-height:1}
+.big.za{color:var(--za)} .big.proti{color:var(--proti);text-align:right}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.votes{font-size:13px;color:var(--muted)}
+.bar{position:relative;height:14px;display:flex;border-radius:2px;overflow:hidden;background:var(--line)}
+.bar .z{background:var(--za)} .bar .p{background:var(--proti)}
+.bar .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--fg);opacity:.55}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.facts div{font-size:12px;color:var(--muted)} .facts b{display:block;font-size:16px;color:var(--fg);font-weight:500}
+.quorum .split{flex-wrap:wrap;row-gap:4px}.quorum .split .num{white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:1px}
+.legend i.tick{width:2px;height:12px}
+.trend{display:flex;flex-direction:column;gap:8px}
+.trend .split{flex-wrap:wrap;row-gap:4px}
+.chg{font-size:12px;font-weight:600;white-space:nowrap}
+.chg.za{color:var(--za)} .chg.proti{color:var(--proti)} .chg.flat{color:var(--muted)}
+.chart{width:100%;min-height:150px}
+.chart svg{display:block;width:100%;height:150px;overflow:visible}
+.chart text{font-family:var(--f-num);font-size:11px;fill:var(--muted)}
+.fc{background:var(--bg);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.fc .split{flex-wrap:wrap;row-gap:4px}
+.fc-v{font-size:13px;font-weight:600}
+.fc-v.za{color:var(--za)} .fc-v.proti{color:var(--proti)} .fc-v.flat{color:var(--warn)}
+.fc-n{font-family:var(--f-num);font-size:22px;font-weight:500}
+.range{position:relative;height:22px}
+.range .axis{position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line)}
+.range .half{position:absolute;top:2px;bottom:2px;width:2px;background:var(--fg);opacity:.55}
+.range .span{position:absolute;top:6px;height:10px;border-radius:5px;background:var(--za-soft);border:1px solid var(--za)}
+.range .pt{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--za);border:2px solid var(--surface)}
+.range .lab{position:absolute;top:-2px;font-family:var(--f-num);font-size:10px;color:var(--muted)}
+.quorum{border:1px dashed var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.qbar{position:relative;height:8px;background:var(--line);border-radius:2px}
+.qbar .f{position:absolute;inset:0 auto 0 0;background:var(--proti);border-radius:2px}
+.qbar .proj{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg)}
+.qbar .goal{position:absolute;right:0;top:-5px;bottom:-5px;width:2px;background:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
+details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--za);list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"▸ ";} details[open] summary::before{content:"▾ ";}
+summary:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--za);outline-offset:2px}
+.tbl{overflow-x:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:320px}
+th{text-align:left;font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.r,th.r{text-align:right;white-space:nowrap}
+th.barcol{width:34%}
+tr.ve td{font-weight:600}
+tr.ve td:first-child button{all:unset;cursor:pointer}
+tr.ve td:first-child button:focus-visible{outline:2px solid var(--za);outline-offset:2px}
+tr.ok td{color:var(--muted);font-size:12px}
+tr.ok td:first-child{padding-left:20px}
+.mini{display:flex;height:8px;width:100%;min-width:70px;border-radius:2px;overflow:hidden;background:var(--line)}
+.mini .z{background:var(--za)} .mini .p{background:var(--proti)}
+footer{margin-top:28px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+footer a{color:var(--muted)}
+@media (max-width:520px){.top{flex-direction:column}.status{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:12px}#livebox{width:100%;order:-1}.live{width:100%;box-sizing:border-box}header{gap:14px}td,th{padding-inline:4px}.mini{min-width:40px}th.barcol{width:22%}table{font-size:12px}.card{padding:16px}}
+
+.wrap.single{max-width:880px}
+.grid.single{grid-template-columns:1fr}
+.verdict.wait{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.live-txt .sub{color:var(--muted);font-weight:400}
+.tbars{display:flex;flex-direction:column;gap:8px}
+.trow{display:grid;grid-template-columns:minmax(0,11rem) 1fr auto;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
+.trow b{color:var(--fg);font-weight:500;font-size:14px}
+.tbar{height:12px;background:var(--line);border-radius:2px;overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--za)}
+.trow.cmp .tbar i{background:var(--muted);opacity:.6}
+.mini .u{background:var(--za)}
+@media (max-width:520px){.trow{grid-template-columns:1fr auto}.trow .tbar{grid-column:1/-1;grid-row:2}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="hd-main">
+      <div class="eyebrow">Začasni izidi · DVK</div>
+      <h1 id="h1">Referendum o ZIURS</h1>
+      <div class="status" id="status"></div>
+    </div>
+    <div id="livebox">
+      <div class="live loading" id="live" aria-live="polite">
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <circle class="ring-bg" cx="16" cy="16" r="13" fill="none" stroke-width="3"/>
+          <circle class="ring" id="ring" cx="16" cy="16" r="13" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="22.87 81.68" stroke-dashoffset="0" transform="rotate(-90 16 16)"/>
+          <circle class="core" cx="16" cy="16" r="5"/>
+        </svg>
+        <div class="live-txt"><small id="live-k">Nalagam</small><span id="live-v">Podatki</span></div>
+      </div>
+    </div>
+  </header>
+  <main class="grid" id="grid"><p class="note">Nalagam podatke …</p></main>
+  <footer>
+    <div>Vir: Državna volilna komisija. Izidi so začasni, dokler DVK ne objavi končnega izida. Delež preštetega je delež oddanih glasovnic, ki so že preštete.</div>
+    <div>GitHub Action vsakih 30 s preveri DVK in ob novi objavi posodobi podatke; ta stran jih preveri vsakih 20 s. Zamik za DVK je navadno 1–2 minuti.</div>
+    <div id="links"></div>
+  </footer>
+</div>
+<script>
+const QUORUM_SHARE = 0.2;
+const POLL_MS = 20000;
+const fmt = n => (n ?? 0).toLocaleString("sl-SI");
+const pct = (x, d=2) => ((x ?? 0)*100).toLocaleString("sl-SI",{minimumFractionDigits:d,maximumFractionDigits:d}) + " %";
+const time = ts => ts ? ts.slice(11,16) : "–";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hhmm = t => new Date(t).toLocaleTimeString("sl-SI",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Ljubljana"});
+
+let DATA = null, REFS = [], lastGen = 0, lastFetch = 0, fetchErr = false, freshUntil = 0;
+
+function verdict(r){
+  if (!r.hasRez) return ["wait", "Čakamo na prve izide"];
+  const zaLeads = r.za >= r.proti;
+  if (r.kind === "zakonodajni"){
+    const need = Math.ceil(r.upr * QUORUM_SHARE);
+    const rejected = !zaLeads && r.proti >= need;
+    if (r.final) return rejected ? ["proti","Zakon zavrnjen"] : ["za","Zakon potrjen"];
+    if (zaLeads) return ["za","ZA vodi · zakon bi bil potrjen"];
+    return r.proti >= need ? ["proti","PROTI vodi · kvorum dosežen"] : ["proti","PROTI vodi · kvorum še ni dosežen"];
+  }
+  return zaLeads ? ["za", r.final ? "Večina ZA" : "ZA vodi"] : ["proti", r.final ? "Večina PROTI" : "PROTI vodi"];
+}
+
+function quorumBlock(r){
+  const need = Math.ceil(r.upr * QUORUM_SHARE);
+  const proj = (r.proj && r.proj.proti) || (r.presteto > 0 ? Math.round(r.proti / r.presteto) : r.proti);
+  const scale = Math.max(need, proj) * 1.05;
+  return `<div class="quorum">
+    <div class="split"><span class="lbl">Zavrnitveni kvorum (1/5 volivcev)</span><span class="num">${fmt(r.proti)} / ${fmt(need)}</span></div>
+    <div class="qbar" role="img" aria-label="Glasovi PROTI ${fmt(r.proti)} od potrebnih ${fmt(need)}">
+      <div class="f" style="width:${Math.min(100, r.proti/scale*100)}%"></div>
+      <div class="proj" style="left:${Math.min(100, proj/scale*100)}%" title="ocena ob 100 % preštetih"></div>
+      <div class="goal" style="left:${need/scale*100}%;right:auto"></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--proti)"></i>PROTI zdaj</span><span><i class="tick" style="background:var(--fg)"></i>ocena ob 100 %</span><span><i class="tick" style="background:var(--muted)"></i>prag ${fmt(need)}</span></div>
+    <div class="note">Zakon je zavrnjen samo, če večina glasuje PROTI <em>in</em> je glasov PROTI vsaj ${fmt(need)}. Ocena ob 100 % preštetih (po okrajih): <span class="num">${fmt(proj)}</span> glasov PROTI.</div>
+  </div>`;
+}
+
+function unitTable(r){
+  const rows = r.enote.map((e,i) => {
+    const zs = e.velj ? e.za/e.velj : 0;
+    const okraji = e.okraji.map(o => {
+      const oz = o.velj ? o.za/o.velj : 0;
+      return `<tr class="ok" data-ve="${r.slug}-${i}" hidden><td>${esc(o.naz)}</td><td class="r num">${o.velj ? pct(oz,1) : "–"}</td><td><div class="mini"><div class="z" style="width:${oz*100}%"></div><div class="p" style="width:${o.velj?(1-oz)*100:0}%"></div></div></td><td class="r num">${pct(o.presteto||0,0)}</td></tr>`;
+    }).join("");
+    return `<tr class="ve"><td><button type="button" aria-expanded="false" data-toggle="${r.slug}-${i}">▸ ${esc(e.naz)}</button></td><td class="r num">${e.velj ? pct(zs,1) : "–"}</td><td><div class="mini"><div class="z" style="width:${zs*100}%"></div><div class="p" style="width:${e.velj?(1-zs)*100:0}%"></div></div></td><td class="r num">${pct(e.presteto,0)}</td></tr>${okraji}`;
+  }).join("");
+  return `<details data-key="${r.slug}"><summary>Po volilnih enotah in okrajih</summary><div class="tbl"><table>
+    <thead><tr><th>Enota</th><th class="r">ZA</th><th class="barcol">ZA / PROTI</th><th class="r">Prešteto</th></tr></thead>
+    <tbody>${rows}</tbody></table></div></details>`;
+}
+
+function turnoutTable(r){
+  const max = Math.max(...r.enote.flatMap(e => [e.udel, ...e.okraji.map(o => o.udel)]), 0.01);
+  const rows = r.enote.map((e,i) => {
+    const okraji = e.okraji.map(o => `<tr class="ok" data-ve="${r.slug}-u${i}" hidden><td>${esc(o.naz)}</td><td class="r num">${pct(o.udel,1)}</td><td><div class="mini"><div class="u" style="width:${o.udel/max*100}%"></div></div></td><td class="r num">${fmt(o.udelGl)}</td></tr>`).join("");
+    return `<tr class="ve"><td><button type="button" aria-expanded="false" data-toggle="${r.slug}-u${i}">▸ ${esc(e.naz)}</button></td><td class="r num">${pct(e.udel,1)}</td><td><div class="mini"><div class="u" style="width:${e.udel/max*100}%"></div></div></td><td class="r num">${fmt(e.udelGl)}</td></tr>${okraji}`;
+  }).join("");
+  return `<details data-key="${r.slug}-u"><summary>Udeležba po volilnih enotah in okrajih</summary><div class="tbl"><table>
+    <thead><tr><th>Enota</th><th class="r">Udeležba</th><th class="barcol"></th><th class="r">Glasovalo</th></tr></thead>
+    <tbody>${rows}</tbody></table></div></details>`;
+}
+
+function compareAt(cas){
+  const c = DATA.compare; if (!c) return null;
+  if (cas === "11:00" && c.t11) return c.t11;
+  if (cas === "16:00" && c.t16) return c.t16;
+  return null;
+}
+
+function turnoutCard(r){
+  const cmp = compareAt(r.udelCas);
+  const need = Math.ceil(r.upr * QUORUM_SHARE);
+  const c = DATA.compare || {};
+  const scale = Math.max(r.udel, cmp || 0, 0.01) * 1.15;
+  return `<article class="card">
+    <div class="top">
+      <div><div class="kind">${r.kind === "zakonodajni" ? "Zakonodajni referendum" : "Posvetovalni referendum"}</div>
+      <h2>${esc(r.short)}</h2><p class="full">${esc(r.full)}</p></div>
+      <span class="verdict wait">Čakamo na prve izide</span>
+    </div>
+    <div>
+      <div class="lbl">Udeležba do ${esc(r.udelCas || "–")}</div>
+      <div class="split"><span class="big">${pct(r.udel)}</span><span class="votes num">${fmt(r.udelGl)} od ${fmt(r.upr)} volivcev</span></div>
+    </div>
+    <div class="tbars">
+      <div class="trow"><span>Danes</span><div class="tbar"><i style="width:${r.udel/scale*100}%"></i></div><b class="num">${pct(r.udel,1)}</b></div>
+      ${cmp ? `<div class="trow cmp"><span>${esc(c.label)} ob isti uri</span><div class="tbar"><i style="width:${cmp/scale*100}%"></i></div><b class="num">${pct(cmp,1)}</b></div>` : ""}
+    </div>
+    ${r.kind === "zakonodajni" ? `<div class="quorum">
+      <div class="split"><span class="lbl">Zavrnitveni kvorum (1/5 volivcev)</span><span class="num">${fmt(need)} glasov PROTI</span></div>
+      <div class="note">Zakon je zavrnjen samo, če večina glasuje PROTI <em>in</em> je glasov PROTI vsaj ${fmt(need)}.${c.final ? ` Pri udeležbi, kot je bila na referendumih ${esc(c.label)} (${pct(c.final,1)}), bi moralo PROTI glasovati vsaj ${pct(need/(r.upr*c.final),1)} volivcev, ki so glasovali.` : ""}</div>
+    </div>` : ""}
+    <div class="note">Začasni izidi bodo objavljeni predvidoma po 19:30. Stran se osveži sama.</div>
+    ${turnoutTable(r)}
+  </article>`;
+}
+
+const pp = x => (x>0?"+":x<0?"−":"±") + Math.abs(x*100).toLocaleString("sl-SI",{minimumFractionDigits:2,maximumFractionDigits:2}) + " o. t.";
+function dirOf(d){ return Math.abs(d) < 0.0005 ? ["flat","stabilno"] : d > 0 ? ["za","v korist ZA"] : ["proti","v korist PROTI"]; }
+function trendBlock(r){
+  const h = r.hist || [];
+  if (h.length < 2) return "";
+  const last = h[h.length-1], prev = h[h.length-2], first = h[0];
+  const d1 = last.z - prev.z, dAll = last.z - first.z;
+  const [c1,t1] = dirOf(d1), [cA,tA] = dirOf(dAll);
+  return `<div class="trend">
+    <div class="split"><span class="lbl">Trend med štetjem</span>
+      <span class="chg ${c1}">${pp(d1)} od ${prev.t} · ${t1}</span></div>
+    <div class="chart" data-chart="${r.slug}" role="img" aria-label="Delež ZA glede na delež preštetih glasovnic, od ${first.t} do ${last.t}"></div>
+    <div class="note">Od ${first.t} (${pct(first.p,0)} preštetih): <span class="chg ${cA}">${pp(dAll)} · ${tA}</span>. Premiki odražajo vrstni red štetja po okrajih, ne spreminjanja mnenja volivcev.</div>
+  </div>`;
+}
+function drawChart(el, r){
+  const h = r.hist || []; if (h.length < 2) return;
+  const W = Math.max(260, el.clientWidth), H = 150, L = 46, Rg = 12, T = 10, B = 24;
+  const fc = r.final ? null : fcRange(r);
+  const zs = h.map(p => p.z).concat(fc ? [fc.lo, fc.hi] : []);
+  let lo = Math.min(...zs), hi = Math.max(...zs);
+  const span = Math.max(hi - lo, 0.01);
+  lo -= span*0.25; hi += span*0.25;
+  const showHalf = lo <= 0.5 && hi >= 0.5;
+  const x = p => L + p * (W - L - Rg);
+  const y = z => T + (hi - z) / (hi - lo) * (H - T - B);
+  const path = h.map((p,i) => `${i?"L":"M"}${x(p.p).toFixed(1)},${y(p.z).toFixed(1)}`).join("");
+  const area = path + `L${x(h[h.length-1].p).toFixed(1)},${H-B}L${x(h[0].p).toFixed(1)},${H-B}Z`;
+  const yt = [hi - span*0.25, (hi+lo)/2, lo + span*0.25];
+  const end = h[h.length-1];
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
+    ${yt.map(v => `<line x1="${L}" x2="${W-Rg}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${(v*100).toLocaleString("sl-SI",{maximumFractionDigits:1,minimumFractionDigits:1})}</text>`).join("")}
+    ${showHalf ? `<line x1="${L}" x2="${W-Rg}" y1="${y(.5)}" y2="${y(.5)}" stroke="var(--fg)" stroke-width="1" stroke-dasharray="4 3" opacity=".6"/><text x="${L+4}" y="${y(.5)-4}" text-anchor="start">50 %</text>` : ""}
+    <line x1="${L}" x2="${W-Rg}" y1="${H-B}" y2="${H-B}" stroke="var(--line)"/>
+    ${[0,.25,.5,.75,1].map(v => `<text x="${x(v)}" y="${H-6}" text-anchor="${v===0?"start":v===1?"end":"middle"}">${v*100} %</text>`).join("")}
+    <path d="${area}" fill="var(--za)" opacity=".12"/>
+    <path d="${path}" fill="none" stroke="var(--za)" stroke-width="2" stroke-linejoin="round"/>
+    ${h.map(p => `<circle cx="${x(p.p)}" cy="${y(p.z)}" r="2.5" fill="var(--za)"><title>${p.t}: ZA ${pct(p.z)} pri ${pct(p.p,1)} preštetih</title></circle>`).join("")}
+    ${fc ? `<line x1="${x(end.p)}" y1="${y(end.z)}" x2="${x(1)}" y2="${y(fc.mid)}" stroke="var(--za)" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="${x(1)}" x2="${x(1)}" y1="${y(fc.hi)}" y2="${y(fc.lo)}" stroke="var(--za)" stroke-width="6" stroke-linecap="round" opacity=".3"/>
+      <circle cx="${x(1)}" cy="${y(fc.mid)}" r="4" fill="var(--za)"><title>Napoved: ZA ${pct(fc.mid,1)}</title></circle>` : ""}
+    <circle cx="${x(end.p)}" cy="${y(end.z)}" r="5" fill="var(--surface)" stroke="var(--za)" stroke-width="2"/>
+  </svg>`;
+}
+function drawCharts(){ REFS.forEach(r => { const el = document.querySelector(`[data-chart="${r.slug}"]`); if (el) drawChart(el, r); }); }
+function fcRange(r){
+  const f = r.proj || {}; if (f.point == null) return null;
+  return {mid: f.point, lo: f.lo - 0.001, hi: f.hi + 0.001, tz: f.tz, dz: f.dz, mz: f.mz};
+}
+function forecastBlock(r){
+  const g = fcRange(r); if (!g || r.final) return "";
+  let cls, txt;
+  if (g.lo > 0.5){ cls = "za"; txt = "ZA bo najverjetneje zmagal"; }
+  else if (g.hi < 0.5){ cls = "proti"; txt = "PROTI bo najverjetneje zmagal"; }
+  else { cls = "flat"; txt = "Preblizu za napoved"; }
+  if (r.kind === "zakonodajni"){
+    const need = Math.ceil(r.upr * QUORUM_SHARE), qOk = (r.proj.proti || 0) >= need;
+    if (cls === "proti") txt = qOk ? "Zakon bo najverjetneje zavrnjen" : "PROTI vodi, kvorum pa ne bo dosežen";
+    else if (cls === "flat") txt = qOk ? "Preblizu: kvorum bo dosežen, odloča večina" : "Preblizu za napoved";
+    else txt = "Zakon bo najverjetneje potrjen";
+  }
+  const a = Math.min(g.lo, 0.5) - 0.01, b = Math.max(g.hi, 0.5) + 0.01;
+  const X = v => ((v - a) / (b - a) * 100).toFixed(2);
+  return `<div class="fc">
+    <div class="split"><span class="lbl">Napoved končnega izida</span><span class="fc-v ${cls}">${txt}</span></div>
+    <div class="split"><span class="fc-n">ZA ${pct(g.mid,1)}</span><span class="votes num">razpon ${pct(g.lo,1).replace(" %","")}–${pct(g.hi,1)}</span></div>
+    <div class="range" role="img" aria-label="Napoved ZA ${pct(g.mid,1)}, razpon ${pct(g.lo,1)} do ${pct(g.hi,1)}">
+      <div class="axis"></div>
+      <div class="half" style="left:${X(.5)}%"></div>
+      <div class="span" style="left:${X(g.lo)}%;width:${(X(g.hi)-X(g.lo)).toFixed(2)}%"></div>
+      <div class="pt" style="left:${X(g.mid)}%"></div>
+    </div>
+    <div class="note">${g.mz != null
+      ? `Točka: neprešteti glasovi v vsakem okraju se razdelijo kot glasovi, prešteti v tem okraju od prejšnje objave DVK.`
+      : `Točka: sredina med obema spodnjima metodama (dokler nista na voljo dve zaporedni objavi po okrajih).`}
+      Razpon zajame še delitev po vseh že preštetih glasovih v okraju${g.dz != null ? ` (${pct(g.dz,1)})` : ""} in nadaljevanje trenda${g.tz != null ? ` (${pct(g.tz,1)})` : ""}. DVK med štetjem dodaja tudi volišča, katerih udeležba še ni bila sporočena, zato je ocena lahko preveč samozavestna. Ocena, ne uradni podatek.</div>
+  </div>`;
+}
+function resultCard(r){
+  const z = r.velj ? r.za/r.velj : 0, p = 1 - z;
+  const [vc, vt] = verdict(r);
+  return `<article class="card">
+    <div class="top">
+      <div><div class="kind">${r.kind === "zakonodajni" ? "Zakonodajni referendum" : "Posvetovalni referendum"}</div>
+      <h2>${esc(r.short)}</h2><p class="full">${esc(r.full)}</p></div>
+      <span class="verdict ${vc}">${vt}</span>
+    </div>
+    <div>
+      <div class="split"><span class="lbl">Za</span><span class="lbl">Proti</span></div>
+      <div class="split"><span class="big za">${pct(z)}</span><span class="big proti">${pct(p)}</span></div>
+    </div>
+    <div class="bar" role="img" aria-label="ZA ${pct(z)}, PROTI ${pct(p)}"><div class="z" style="width:${z*100}%"></div><div class="p" style="width:${p*100}%"></div><div class="mid"></div></div>
+    <div class="split votes num"><span>${fmt(r.za)} glasov</span><span>${fmt(r.proti)} glasov</span></div>
+    ${forecastBlock(r)}
+    ${trendBlock(r)}
+    ${r.kind === "zakonodajni" ? quorumBlock(r) : `<div class="note">Posvetovalni referendum ni zavezujoč; odloča navadna večina veljavnih glasov.</div>`}
+    <div class="facts">
+      <div>Prešteto<b class="num">${pct(r.presteto,1)}</b></div>
+      <div>Udeležba<b class="num">${pct(r.udel,1)}</b></div>
+      <div>Neveljavne<b class="num">${fmt(r.nev)}</b></div>
+    </div>
+    ${unitTable(r)}
+  </article>`;
+}
+
+const STORE_KEY = "ref-ziurs-open";
+function loadOpen(){ try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch(e){ return {}; } }
+function saveOpen(o){ try { localStorage.setItem(STORE_KEY, JSON.stringify(o)); } catch(e){} }
+
+function render(changed){
+  REFS = DATA.refs;
+  document.title = DATA.title;
+  document.getElementById("h1").textContent = `${DATA.title}, ${DATA.date}`;
+  const anyRez = REFS.some(r => r.hasRez);
+  const times = [...new Set(REFS.map(r => time(r.ts)))].sort();
+  const tLabel = times.length > 1 ? `${times[0]}–${times[times.length-1]}` : times[0];
+  const r0 = REFS[0];
+  document.getElementById("status").innerHTML = anyRez
+    ? `<div>Podatki DVK ob<b class="num">${tLabel}</b></div>
+       <div>Prešteto<b class="num">${pct(REFS.reduce((a,r) => a + r.presteto, 0) / REFS.length,1)}</b></div>
+       <div>Udeležba<b class="num">${pct(r0.udel,1)}</b></div>`
+    : `<div>Udeležba do ${esc(r0.udelCas || "–")}<b class="num">${pct(r0.udel,1)}</b></div>
+       <div>Volivcev<b class="num">${fmt(r0.upr)}</b></div>
+       <div>Izidi<b>po 19:30</b></div>`;
+  const grid = document.getElementById("grid");
+  grid.classList.toggle("single", REFS.length === 1);
+  document.querySelector(".wrap").classList.toggle("single", REFS.length === 1);
+  grid.innerHTML = REFS.map(r => r.hasRez ? resultCard(r) : turnoutCard(r)).join("");
+  if (changed) grid.querySelectorAll(".card").forEach(c => c.classList.add("changed"));
+  document.getElementById("links").innerHTML = "Izvirni podatki: " + REFS.map(r => `<a href="${r.url}" target="_blank" rel="noopener">${esc(r.short)} na volitve.dvk-rs.si</a>`).join(" · ");
+  const state = loadOpen();
+  const setRow = (b, open) => {
+    b.setAttribute("aria-expanded", open);
+    b.textContent = (open ? "▾ " : "▸ ") + b.textContent.slice(2);
+    document.querySelectorAll(`tr[data-ve="${b.dataset.toggle}"]`).forEach(tr => tr.hidden = !open);
+  };
+  document.querySelectorAll("details[data-key]").forEach(d => {
+    if (state[d.dataset.key]) d.open = true;
+    d.addEventListener("toggle", () => { const s = loadOpen(); s[d.dataset.key] = d.open; saveOpen(s); });
+  });
+  document.querySelectorAll("[data-toggle]").forEach(b => {
+    if (state[b.dataset.toggle]) setRow(b, true);
+    b.addEventListener("click", () => {
+      const open = b.getAttribute("aria-expanded") !== "true";
+      setRow(b, open);
+      const s = loadOpen(); s[b.dataset.toggle] = open; saveOpen(s);
+    });
+  });
+  drawCharts();
+}
+
+async function load(){
+  try {
+    const res = await fetch("data.json?t=" + Date.now(), {cache: "no-store"});
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    lastFetch = Date.now(); fetchErr = false;
+    if (d.generated !== lastGen){
+      const changed = lastGen !== 0;
+      DATA = d; lastGen = d.generated;
+      render(changed);
+      if (changed) freshUntil = Date.now() + 8000;
+    }
+  } catch(e){
+    fetchErr = true;
+    if (!DATA) document.getElementById("grid").innerHTML = `<p class="note">Podatkov ni bilo mogoče naložiti. Poskušam znova …</p>`;
+  }
+  step();
+}
+
+// Live status widget: during counting DVK publishes every 5 minutes; the GitHub Action
+// picks each release up within ~30 s and Pages serves it a minute or so later.
+const C = 81.68, SLOT = 5*60*1000;
+function step(){
+  const box = document.getElementById("live"), ring = document.getElementById("ring");
+  const k = document.getElementById("live-k"), v = document.getElementById("live-v");
+  if (!DATA){ k.textContent = "Nalagam"; v.textContent = "Podatki"; box.className = "live loading"; return; }
+  const now = Date.now();
+  const ago = lastFetch ? Math.round((now - lastFetch)/1000) : null;
+  const sub = ago != null ? ` · preverjeno pred ${ago} s` : "";
+  box.className = "live";
+  ring.style.strokeDasharray = C;
+  if (REFS.every(r => r.final)){
+    box.classList.add("done"); ring.style.strokeDashoffset = 0;
+    k.textContent = "Končni izid"; v.textContent = "Objavljen"; return;
+  }
+  if (fetchErr){
+    box.classList.add("loading"); ring.style.strokeDasharray = `${C*0.28} ${C}`;
+    k.textContent = "Ni povezave"; v.textContent = "Poskušam znova"; return;
+  }
+  if (now < freshUntil){
+    box.classList.add("fresh"); ring.style.strokeDashoffset = 0;
+    k.textContent = "Posodobljeno"; v.innerHTML = `Podatki DVK ob <span class="num">${time(REFS[0].ts)}</span>`; return;
+  }
+  if (!REFS.some(r => r.hasRez)){
+    const left = POLL_MS - (now - lastFetch);
+    ring.style.strokeDashoffset = C * Math.max(0, left) / POLL_MS;
+    k.textContent = "Glasovanje poteka";
+    v.innerHTML = `Udeležba do ${esc(REFS[0].udelCas || "–")}<span class="sub">${sub}</span>`;
+    return;
+  }
+  const dataSlot = Math.min(...REFS.map(r => Math.floor(r.tsEpoch / SLOT) * SLOT));
+  const next = dataSlot + SLOT, left = next - now;
+  if (left > 0){
+    const m = Math.floor(left/60000), sec = Math.floor(left/1000) % 60;
+    k.textContent = "Štetje poteka";
+    v.innerHTML = `Naslednja objava DVK čez <span class="num">${m}:${String(sec).padStart(2,"0")}</span>`;
+    ring.style.strokeDashoffset = C * (left / SLOT);
+  } else {
+    const late = now - next > 6*60*1000;
+    box.classList.add("loading");
+    ring.style.strokeDasharray = `${C*0.28} ${C}`; ring.style.strokeDashoffset = 0;
+    k.textContent = late ? "DVK zamuja" : "Nalagam";
+    v.innerHTML = `Podatki za <span class="num">${hhmm(next)}</span><span class="sub">${sub}</span>`;
+  }
+}
+
+load();
+setInterval(load, POLL_MS);
+setInterval(step, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawCharts, 120); });
+</script>
+</body>
+</html>

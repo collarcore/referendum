@@ -1,0 +1,47 @@
+name: Poll DVK
+
+on:
+  # Starts right away when the tracker setup changes.
+  push:
+    branches: [main]
+    paths:
+      - config.json
+      - scripts/**
+      - .github/workflows/poll.yml
+  # Keep-alive during the election window (UTC). One run polls for ~5.7 h;
+  # while it runs, newer scheduled runs wait in the queue and take over when it ends.
+  schedule:
+    - cron: "*/10 * 6-7 12 *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How many minutes to poll"
+        default: "340"
+      force:
+        description: "Poll even outside the window in config.json (1 = yes)"
+        default: "0"
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: poll-dvk
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Poll DVK and publish changes
+        run: bash scripts/poll.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          POLL_MINUTES: ${{ inputs.minutes || '340' }}
+          POLL_INTERVAL: "30"
+          FORCE: ${{ inputs.force || '0' }}
