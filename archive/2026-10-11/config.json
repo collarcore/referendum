@@ -1,0 +1,11 @@
+{
+  "title": "Referendumi",
+  "date": "11. oktober 2026",
+  "note": "Trend je zabeležen od 21:10 naprej, ko se je začelo spremljanje; zadnja točka je končni izid DVK.",
+  "refs": [
+    {"slug": "referendum-preiskava", "short": "Parlamentarna preiskava", "full": "Zakonodajni referendum o Zakonu o spremembah in dopolnitvah Zakona o parlamentarni preiskavi (ZPPre-B)", "kind": "zakonodajni"},
+    {"slug": "referendum-socialna-pomoc", "short": "Socialna pomoč", "full": "Posvetovalni referendum o pogojevanju pravice do denarne socialne pomoči z aktivnim vključevanjem delovno sposobnih upravičencev v družbeno koristna dela", "kind": "posvetovalni"},
+    {"slug": "referendum-volilna-pravica-tujcev", "short": "Volilna pravica tujcev", "full": "Posvetovalni referendum o volilni pravici na lokalnih volitvah v Republiki Sloveniji", "kind": "posvetovalni"},
+    {"slug": "referendum-rtv-prispevek", "short": "RTV prispevek", "full": "Posvetovalni referendum o ukinitvi obveznega plačevanja prispevka za programe RTV Slovenija", "kind": "posvetovalni"}
+  ]
+}

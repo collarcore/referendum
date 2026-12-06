@@ -10,7 +10,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 *,*::before,*::after{box-sizing:border-box}
+html{scrollbar-gutter:stable}
+@supports not (scrollbar-gutter:stable){html{overflow-y:scroll}}
 body{margin:0}
+/* UI chrome is not selectable; numbers, names and explanatory text stay selectable. */
+.views,.live,.eyebrow,.lbl,.kind,.verdict,.legend,.chart,.bar,.qbar,.range,.mini,.tbar,summary,button,th{-webkit-user-select:none;user-select:none}
 [hidden]{display:none!important}
 /* Layout: masthead with count status, then a one card per ballot (single column for one referendum); each card opens a per-unit breakdown. */
 :root{
@@ -33,7 +37,7 @@ h1{font-family:var(--f-display);font-weight:800;font-size:clamp(26px,4vw,38px);l
 .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:6px}
 .hd-main{display:flex;flex-direction:column;gap:14px;min-width:0}
 .status{display:flex;gap:28px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.status > div{min-width:0}
+.status > div{min-width:0;display:flex;flex-direction:column;justify-content:flex-end}
 .status b{display:block;color:var(--fg);font-size:18px;font-weight:500}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;border:1px solid currentColor}
 .pill.live{color:var(--warn)} .pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
@@ -108,7 +112,7 @@ details summary::-webkit-details-marker{display:none}
 details summary::before{content:"▸ ";} details[open] summary::before{content:"▾ ";}
 summary:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--za);outline-offset:2px}
 .tbl{overflow-x:auto;margin-top:10px}
-table{width:100%;border-collapse:collapse;font-size:13px;min-width:320px}
+table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 6px;border-bottom:1px solid var(--line)}
 td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
 td.r,th.r{text-align:right;white-space:nowrap}
@@ -125,6 +129,15 @@ footer a{color:var(--muted)}
 @media (max-width:520px){.top{flex-direction:column}.status{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:12px}#livebox{width:100%;order:-1}.live{width:100%;box-sizing:border-box}header{gap:14px}td,th{padding-inline:4px}.mini{min-width:40px}th.barcol{width:22%}table{font-size:12px}.card{padding:16px}}
 
 .wrap.single{max-width:880px}
+.views{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+.views a{padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;line-height:1.2}
+.views a:hover{color:var(--fg);border-color:var(--muted)}
+.views a[aria-current="page"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.views a:focus-visible{outline:2px solid var(--za);outline-offset:2px}
+.intro{margin:-8px 0 20px}
+.big,.fc-n,b.num,td.num{white-space:nowrap}
+.card > div > .split{flex-wrap:wrap;row-gap:4px}
+@media (max-width:520px){.status{grid-template-columns:repeat(3,minmax(0,1fr))}.mini{min-width:28px}th.barcol{width:auto}td,th{padding-inline:3px}tr.ok td:first-child{padding-left:12px}}
 .grid.single{grid-template-columns:1fr}
 .verdict.wait{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
 .live-txt .sub{color:var(--muted);font-weight:400}
@@ -140,6 +153,7 @@ footer a{color:var(--muted)}
 </head>
 <body>
 <div class="wrap">
+  <nav class="views" id="views" aria-label="Glasovanja"><a href="#danes" aria-current="page">Danes</a></nav>
   <header>
     <div class="hd-main">
       <div class="eyebrow">Začasni izidi · DVK</div>
@@ -157,6 +171,7 @@ footer a{color:var(--muted)}
       </div>
     </div>
   </header>
+  <p class="note intro" id="intro" hidden></p>
   <main class="grid" id="grid"><p class="note">Nalagam podatke …</p></main>
   <footer>
     <div>Vir: Državna volilna komisija. Izidi so začasni, dokler DVK ne objavi končnega izida. Delež preštetega je delež oddanih glasovnic, ki so že preštete.</div>
@@ -174,6 +189,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const hhmm = t => new Date(t).toLocaleTimeString("sl-SI",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Ljubljana"});
 
 let DATA = null, REFS = [], lastGen = 0, lastFetch = 0, fetchErr = false, freshUntil = 0;
+let ARCH = [], VIEW = "danes";
+const dateLabel = ts => ts ? `${+ts.slice(8,10)}. ${+ts.slice(5,7)}.` : "";
+const isLive = () => VIEW === "danes";
 
 function verdict(r){
   if (!r.hasRez) return ["wait", "Čakamo na prve izide"];
@@ -377,11 +395,18 @@ function render(changed){
   REFS = DATA.refs;
   document.title = DATA.title;
   document.getElementById("h1").textContent = `${DATA.title}, ${DATA.date}`;
+  const allFinal = REFS.every(r => r.final);
+  const intro = document.getElementById("intro");
+  intro.hidden = !DATA.note; intro.textContent = DATA.note || "";
   const anyRez = REFS.some(r => r.hasRez);
   const times = [...new Set(REFS.map(r => time(r.ts)))].sort();
   const tLabel = times.length > 1 ? `${times[0]}–${times[times.length-1]}` : times[0];
   const r0 = REFS[0];
-  document.getElementById("status").innerHTML = anyRez
+  document.getElementById("status").innerHTML = allFinal
+    ? `<div>Končni izid DVK<b class="num">${dateLabel(r0.ts)}</b></div>
+       <div>Udeležba<b class="num">${pct(r0.udel,1)}</b></div>
+       <div>Volivcev<b class="num">${fmt(r0.upr)}</b></div>`
+    : anyRez
     ? `<div>Podatki DVK ob<b class="num">${tLabel}</b></div>
        <div>Prešteto<b class="num">${pct(REFS.reduce((a,r) => a + r.presteto, 0) / REFS.length,1)}</b></div>
        <div>Udeležba<b class="num">${pct(r0.udel,1)}</b></div>`
@@ -413,11 +438,51 @@ function render(changed){
     });
   });
   drawCharts();
+  alignCards();
 }
 
+// Cards side by side: give matching blocks the same height so numbers, bars and charts line up.
+function alignCards(){
+  const cards = [...document.querySelectorAll(".card")];
+  cards.forEach(c => [...c.children].forEach(k => k.style.minHeight = ""));
+  const rows = {};
+  cards.forEach(c => (rows[c.offsetTop] ||= []).push(c));
+  Object.values(rows).filter(r => r.length > 1).forEach(row => {
+    const n = Math.min(...row.map(c => c.children.length));
+    for (let i = 0; i < n; i++){
+      const ks = row.map(c => c.children[i]);
+      if (ks.some(k => k.tagName === "DETAILS")) break;
+      const h = Math.max(...ks.map(k => k.getBoundingClientRect().height));
+      ks.forEach(k => k.style.minHeight = h + "px");
+    }
+  });
+}
+
+function renderNav(){
+  const items = [{id: "danes", label: "Danes"}, ...ARCH.map(a => ({id: a.id, label: a.label}))];
+  document.getElementById("views").innerHTML = items.map(i =>
+    `<a href="#${i.id}"${i.id === VIEW ? ' aria-current="page"' : ""}>${esc(i.label)}</a>`).join("");
+}
+function viewFromHash(){
+  const h = decodeURIComponent(location.hash.slice(1));
+  return ARCH.some(a => a.id === h) ? h : "danes";
+}
+async function loadIndex(){
+  try { const r = await fetch("arhiv/index.json?t=" + Date.now(), {cache: "no-store"}); ARCH = r.ok ? await r.json() : []; }
+  catch(e){ ARCH = []; }
+  VIEW = viewFromHash(); renderNav();
+}
+addEventListener("hashchange", () => {
+  VIEW = viewFromHash(); renderNav();
+  DATA = null; lastGen = 0; freshUntil = 0;
+  document.getElementById("grid").innerHTML = `<p class="note">Nalagam podatke …</p>`;
+  load(); scrollTo({top: 0});
+});
+
 async function load(){
+  const src = isLive() ? "data.json" : ARCH.find(a => a.id === VIEW).file;
   try {
-    const res = await fetch("data.json?t=" + Date.now(), {cache: "no-store"});
+    const res = await fetch(src + "?t=" + Date.now(), {cache: "no-store"});
     if (!res.ok) throw new Error(res.status);
     const d = await res.json();
     lastFetch = Date.now(); fetchErr = false;
@@ -448,7 +513,8 @@ function step(){
   ring.style.strokeDasharray = C;
   if (REFS.every(r => r.final)){
     box.classList.add("done"); ring.style.strokeDashoffset = 0;
-    k.textContent = "Končni izid"; v.textContent = "Objavljen"; return;
+    k.textContent = isLive() ? "Končni izid" : "Arhiv";
+    v.innerHTML = `Končni izid DVK, <span class="num">${dateLabel(REFS[0].ts)}</span>`; return;
   }
   if (fetchErr){
     box.classList.add("loading"); ring.style.strokeDasharray = `${C*0.28} ${C}`;
@@ -481,11 +547,11 @@ function step(){
   }
 }
 
-load();
-setInterval(load, POLL_MS);
+loadIndex().then(load);
+setInterval(() => { if (isLive()) load(); }, POLL_MS);
 setInterval(step, 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
-let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawCharts, 120); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && isLive()) load(); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawCharts(); alignCards(); }, 120); });
 </script>
 </body>
 </html>

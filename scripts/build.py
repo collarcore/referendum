@@ -17,10 +17,11 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CFG = json.load(open(os.path.join(ROOT, "config.json"), encoding="utf-8"))
+# CONFIG / OUT / STATE env vars let scripts/archive.py reuse this for past elections.
+CFG = json.load(open(os.environ.get("CONFIG") or os.path.join(ROOT, "config.json"), encoding="utf-8"))
 TZ = ZoneInfo("Europe/Ljubljana")
-OUT = os.path.join(ROOT, "docs", "data.json")
-STATE = os.path.join(ROOT, "state")
+OUT = os.environ.get("OUT") or os.path.join(ROOT, "docs", "data.json")
+STATE = os.environ.get("STATE") or os.path.join(ROOT, "state")
 HIST_P = os.path.join(STATE, "history.json")
 SNAP_P = os.path.join(STATE, "snaps.json")
 UA = "Mozilla/5.0 (compatible; referendum-tracker; +https://github.com/collarcore/referendum)"
@@ -219,7 +220,7 @@ def build():
         print("unchanged")
         return 10
     os.makedirs(STATE, exist_ok=True)
-    payload = {"title": CFG["title"], "date": CFG["date"], "compare": CFG.get("compare"),
+    payload = {"title": CFG["title"], "date": CFG["date"], "compare": CFG.get("compare"), "note": CFG.get("note"),
                "generated": int(time.time() * 1000), "refs": out}
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
